@@ -17,7 +17,7 @@ class DrupalL10nCommand extends BaseCommand {
   /**
    * {@inheritdoc}
    */
-  protected function configure() {
+  protected function configure(): void {
     parent::configure();
     $this
       ->setName('drupal:l10n')
