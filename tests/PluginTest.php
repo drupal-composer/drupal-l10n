@@ -236,8 +236,16 @@ class PluginTest extends TestCase {
           'composer/installers' => TRUE,
           'drupal-composer/drupal-l10n' => TRUE,
         ],
-        'audit' => [
-          'block-insecure' => FALSE,
+        // Tests rely on fixed old versions which are not installable on
+        // recent PHP versions and which have security advisories. Their code
+        // is never executed, only their translations are downloaded.
+        'platform' => [
+          'php' => '8.1.0',
+        ],
+        'policy' => [
+          'advisories' => [
+            'block' => FALSE,
+          ],
         ],
       ],
       'extra' => [
