@@ -28,10 +28,6 @@ class Handler {
     'drupal-theme',
     'drupal-profile',
   ];
-  const DRUPAL_CORE_PACKAGE_NAMES = [
-    'drupal/core',
-    'drupal/drupal',
-  ];
 
   /**
    * The composer object.
@@ -136,9 +132,9 @@ class Handler {
    *   A list of Packages to download the localization. If empty, the
    *   localization for all Drupal packages detected in the installation will be
    *   downloaded.
-  * @param bool $coreOnly
-  *   TRUE to download Drupal core localization only. FALSE to include contrib
-  *   projects.
+   * @param bool $coreOnly
+   *   TRUE to download Drupal core localization only. FALSE to include contrib
+   *   projects, unless the "core-only" option is enabled in composer.json.
    */
   public function downloadLocalization($dev = TRUE, array $packages = [], $coreOnly = FALSE) {
     $drupal_core_package = $this->getDrupalCorePackage();
@@ -153,8 +149,8 @@ class Handler {
     // Collect options.
     $options = $this->getOptions();
 
-    // The command line option takes precedence, but the composer.json setting
-    // can enable this mode as well.
+    // Core only mode is enabled by either the command line option or the
+    // composer.json setting.
     $coreOnly = $coreOnly || !empty($options['core-only']);
 
     // Prepare a list of Drupal project to download the translations.
@@ -163,7 +159,7 @@ class Handler {
       $packages = $this->composer->getRepositoryManager()->getLocalRepository()->getPackages();
     }
     foreach ($packages as $package) {
-      if ($coreOnly && !in_array($package->getName(), self::DRUPAL_CORE_PACKAGE_NAMES)) {
+      if ($coreOnly && $package->getName() !== $drupal_core_package->getName()) {
         continue;
       }
 
