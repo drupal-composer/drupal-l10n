@@ -30,6 +30,13 @@ install languages), use:
 
 `composer drupal:l10n --core-only`
 
+Downloaded translations files are cached in the `drupal-l10n` folder of the
+Composer cache directory, so they can be shared between projects. Each time a
+translation file is needed, the plugin asks localize.drupal.org if the file has
+changed since it has been cached, and only downloads it again if it has. The
+Composer `cache-read-only`, `cache-files-ttl` and `cache-files-maxsize` settings
+and the `--no-cache` option are respected.
+
 ## Configuration
 
 You can configure the plugin by providing some settings in the `extra` section
