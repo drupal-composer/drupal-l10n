@@ -41,6 +41,8 @@ of your root `composer.json`.
     "drupal-l10n": {
       "destination": "translations/contrib",
       "core-only": true,
+      "download-on-install": false,
+      "download-on-update": true,
       "languages": [
         "fr",
         "es"
@@ -58,6 +60,18 @@ The `languages` parameter specify the languages you want to retrieve.
 
 The `core-only` parameter (default `false`) limits downloads to Drupal core
 translations only, and skips contrib modules/themes/profiles.
+
+The `download-on-install` parameter (default `true`) enables the automatic
+download of translations when running `composer install` with a lock file.
+Disable it, for example, if translations files are under version control and
+should only change when packages are updated.
+
+The `download-on-update` parameter (default `true`) enables the automatic
+download of translations when running `composer update`, `composer require`,
+`composer remove` or `composer install` without a lock file.
+
+If both parameters are disabled, translations files are only downloaded by
+running `composer drupal:l10n`.
 
 ## Drupal configuration
 
