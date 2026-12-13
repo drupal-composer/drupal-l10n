@@ -2,6 +2,7 @@
 
 namespace DrupalComposer\DrupalL10n;
 
+use Composer\Cache;
 use Composer\Composer;
 use Composer\DependencyResolver\Operation\InstallOperation;
 use Composer\DependencyResolver\Operation\OperationInterface;
@@ -200,9 +201,18 @@ class Handler {
     // Get the Drupal core version.
     $core_version = $this->getDrupalCoreVersion($drupal_core_package);
 
-    $httpDownloader = new HttpDownloader($this->io, $this->composer->getConfig());
+    $config = $this->composer->getConfig();
+    $httpDownloader = new HttpDownloader($this->io, $config);
 
-    $fetcher = new FileFetcher($this->io, $httpDownloader, $options, $core_version, $this->progress);
+    // Translations files are cached in Composer cache directory to be shared
+    // between projects.
+    $cache_read_only = (bool) $config->get('cache-read-only');
+    $cache = new Cache($this->io, $config->get('cache-dir') . '/drupal-l10n', 'a-z0-9._/-', NULL, $cache_read_only);
+    if ($cache->isEnabled() && !$cache_read_only && !random_int(0, 50)) {
+      $cache->gc((int) $config->get('cache-files-ttl'), (int) $config->get('cache-files-maxsize'));
+    }
+
+    $fetcher = new FileFetcher($this->io, $httpDownloader, $options, $core_version, $this->progress, $cache);
     $fetcher->fetch($drupal_projects, $webroot . '/' . $options['destination']);
 
     // Call post-l10n scripts.

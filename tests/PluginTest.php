@@ -59,6 +59,9 @@ class PluginTest extends TestCase {
    * Method tearDown.
    */
   public function tearDown() : void {
+    putenv('COMPOSER_CACHE_DIR');
+    putenv('COMPOSER_DISABLE_NETWORK');
+    $this->fs->removeDirectory($this->tmpDir . '-cache');
     $this->fs->removeDirectory($this->tmpDir);
     $this->git(sprintf('tag -d "%s"', $this->tmpReleaseTag));
   }
@@ -236,6 +239,45 @@ class PluginTest extends TestCase {
     $this->composer('drupal:l10n');
     $this->assertFileExists($core_translation_file, 'Drupal core translation was downloaded by custom command.');
     $this->assertFileDoesNotExist($excluded_translation_file, 'Excluded package translation should not exist after custom command.');
+  }
+
+  /**
+   * Tests that translations files are cached.
+   */
+  public function testCache() {
+    $cache_dir = $this->tmpDir . '-cache';
+    $this->ensureDirectoryExistsAndClear($cache_dir);
+    putenv('COMPOSER_CACHE_DIR=' . $cache_dir);
+
+    $version = '9.5.0';
+    $translations_directory = $this->tmpDir . DIRECTORY_SEPARATOR . 'translations' . DIRECTORY_SEPARATOR . 'contrib';
+    $fr_translation_file = $translations_directory . DIRECTORY_SEPARATOR . 'drupal-' . $version . '.fr.po';
+    $es_translation_file = $translations_directory . DIRECTORY_SEPARATOR . 'drupal-' . $version . '.es.po';
+    $cache_translations_directory = $cache_dir . '/drupal-l10n/files/translations/all/drupal';
+    $fr_cache_file = $cache_translations_directory . '/drupal-' . $version . '.fr.po';
+    $es_cache_file = $cache_translations_directory . '/drupal-' . $version . '.es.po';
+
+    $this->composer('install');
+    $this->assertFileExists($fr_translation_file, 'French translations file should exist.');
+    $this->assertFileExists($fr_cache_file, 'French translations file should be cached.');
+    $this->assertFileEquals($fr_cache_file, $fr_translation_file, 'Cached file is the same as the downloaded file.');
+    $this->assertSame(filemtime($fr_cache_file), filemtime($fr_translation_file), 'Downloaded and cached files have the remote modification time.');
+    $this->assertLessThan(time() - 3600, filemtime($fr_cache_file), 'Cached file has the remote modification time.');
+
+    // Without network, the up-to-date check falls back to the cached files.
+    $this->fs->remove($fr_translation_file);
+    $this->fs->remove($es_translation_file);
+    $this->fs->remove($es_cache_file);
+    putenv('COMPOSER_DISABLE_NETWORK=1');
+    $this->composer('drupal:l10n');
+    $this->assertFileExists($fr_translation_file, 'French translations file was copied from cache.');
+    $this->assertFileDoesNotExist($es_translation_file, 'Spanish translations file could not be downloaded without network.');
+
+    // With network, the missing file is downloaded and cached again.
+    putenv('COMPOSER_DISABLE_NETWORK');
+    $this->composer('drupal:l10n');
+    $this->assertFileExists($es_translation_file, 'Spanish translations file was downloaded.');
+    $this->assertFileExists($es_cache_file, 'Spanish translations file was cached.');
   }
 
   /**

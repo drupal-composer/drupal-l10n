@@ -2,6 +2,7 @@
 
 namespace DrupalComposer\DrupalL10n;
 
+use Composer\Cache;
 use Composer\Downloader\TransportException;
 use Composer\IO\IOInterface;
 use Composer\Util\Filesystem;
@@ -55,6 +56,13 @@ class FileFetcher {
   protected $progress;
 
   /**
+   * The translations files cache.
+   *
+   * @var \Composer\Cache|null
+   */
+  protected $cache;
+
+  /**
    * FileFetcher constructor.
    *
    * @param \Composer\IO\IOInterface $io
@@ -67,13 +75,16 @@ class FileFetcher {
    *   The Drupal core complete version.
    * @param bool $progress
    *   If the command has the progress displayed or not.
+   * @param \Composer\Cache|null $cache
+   *   The translations files cache.
    */
-  public function __construct(IOInterface $io, HttpDownloader $http_downloader, array $options, $core_version, $progress) {
+  public function __construct(IOInterface $io, HttpDownloader $http_downloader, array $options, $core_version, $progress, ?Cache $cache = NULL) {
     $this->io = $io;
     $this->httpDownloader = $http_downloader;
     $this->options = $options;
     $this->fs = new Filesystem();
     $this->progress = $progress;
+    $this->cache = $cache;
     $parsed_core_version = \explode('.', $core_version);
     $this->coreMajorVersion = array_shift($parsed_core_version);
   }
@@ -104,11 +115,12 @@ class FileFetcher {
               $this->io->write("  - <info>$filename</info> (<comment>$url</comment>): ", FALSE);
             }
 
-            // Test that the file exists before trying to copy it.
-            $this->httpDownloader->get($url);
-            $this->httpDownloader->copy($url, $destination . '/' . $filename);
+            $from_cache = $this->download($url, $destination . '/' . $filename);
 
             if ($this->progress) {
+              if ($from_cache) {
+                $this->io->write('<comment>unchanged, loaded from cache</comment>', FALSE);
+              }
               // Used to put a new line because the remote file system does not
               // put one.
               $this->io->write('');
@@ -130,6 +142,57 @@ class FileFetcher {
         }
       }
     }
+  }
+
+  /**
+   * Downloads a file, unless the cached version is still up-to-date.
+   *
+   * The cached file modification time is the remote file last modification
+   * time, so a conditional request indicates if the remote file has changed.
+   *
+   * @param string $url
+   *   The file URL.
+   * @param string $target
+   *   The destination file path.
+   *
+   * @return bool
+   *   TRUE if the file has been copied from the cache. FALSE if it has been
+   *   downloaded.
+   *
+   * @throws \Composer\Downloader\TransportException
+   *   If the file cannot be downloaded.
+   */
+  protected function download($url, $target) {
+    $cache_key = ltrim((string) parse_url($url, PHP_URL_PATH), '/');
+    $cache_file = NULL;
+    if ($this->cache !== NULL && $this->cache->isEnabled()) {
+      $cache_file = $this->cache->getRoot() . $cache_key;
+    }
+
+    $options = [];
+    if ($cache_file !== NULL && is_file($cache_file)) {
+      $options['http']['header'][] = 'If-Modified-Since: ' . gmdate('D, d M Y H:i:s \G\M\T', (int) filemtime($cache_file));
+    }
+
+    $response = $this->httpDownloader->get($url, $options);
+    if ($response->getStatusCode() === 304) {
+      // Avoid rewriting an up-to-date file.
+      if (!is_file($target) || hash_file('sha256', $target) !== hash_file('sha256', $cache_file)) {
+        $this->cache->copyTo($cache_key, $target);
+        touch($target, (int) filemtime($cache_file));
+      }
+      return TRUE;
+    }
+
+    file_put_contents($target, $response->getBody());
+    $last_modified = strtotime((string) $response->getHeader('last-modified'));
+    if ($last_modified) {
+      touch($target, $last_modified);
+      if ($cache_file !== NULL && $this->cache->copyFrom($cache_key, $target)) {
+        touch($cache_file, $last_modified);
+      }
+    }
+    return FALSE;
   }
 
   /**
