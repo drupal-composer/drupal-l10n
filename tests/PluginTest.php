@@ -251,7 +251,7 @@ class PluginTest extends TestCase {
   /**
    * Writes the default composer json to the temp directory.
    */
-  protected function writeComposerJson(array $composer_json = NULL) {
+  protected function writeComposerJson(?array $composer_json = NULL) {
     if (is_null($composer_json)) {
       $composer_json = $this->composerJsonDefaults();
     }
