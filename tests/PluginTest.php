@@ -204,6 +204,76 @@ class PluginTest extends TestCase {
   }
 
   /**
+   * Tests that the download can be disabled on install from a lock file.
+   */
+  public function testDownloadOnInstallDisabled() {
+    $composer_json = $this->composerJsonDefaults();
+    $composer_json['extra']['drupal-l10n']['download-on-install'] = FALSE;
+    $this->writeComposerJson($composer_json);
+
+    $version = '9.5.0';
+    $translations_directory = $this->tmpDir . DIRECTORY_SEPARATOR . 'translations' . DIRECTORY_SEPARATOR . 'contrib';
+    $core_directory = $this->tmpDir . DIRECTORY_SEPARATOR . 'core';
+    $fr_translation_file = $translations_directory . DIRECTORY_SEPARATOR . 'drupal-' . $version . '.fr.po';
+
+    // Without a lock file, "composer install" is an update.
+    $this->composer('install');
+    $this->assertFileExists($fr_translation_file, 'French translations file should exist after install without lock file.');
+
+    // Install from the lock file.
+    $this->fs->remove($fr_translation_file);
+    $this->fs->removeDirectory($core_directory);
+    $this->composer('install');
+    $this->assertFileExists($core_directory, 'Drupal core is installed.');
+    $this->assertFileDoesNotExist($fr_translation_file, 'French translations file should not exist after install from lock file.');
+
+    // An update still downloads translations.
+    $version = '9.5.3';
+    $fr_translation_file = $translations_directory . DIRECTORY_SEPARATOR . 'drupal-' . $version . '.fr.po';
+    $this->composer('require --update-with-dependencies drupal/core:"' . $version . '"');
+    $this->assertFileExists($fr_translation_file, "French translations file for version: $version should exist after update.");
+
+    // The custom command still downloads translations.
+    $this->fs->remove($fr_translation_file);
+    $this->composer('drupal:l10n');
+    $this->assertFileExists($fr_translation_file, 'French translations file was downloaded by custom command.');
+  }
+
+  /**
+   * Tests that the download can be disabled on update.
+   */
+  public function testDownloadOnUpdateDisabled() {
+    $composer_json = $this->composerJsonDefaults();
+    $composer_json['extra']['drupal-l10n']['download-on-update'] = FALSE;
+    $this->writeComposerJson($composer_json);
+
+    $version = '9.5.0';
+    $translations_directory = $this->tmpDir . DIRECTORY_SEPARATOR . 'translations' . DIRECTORY_SEPARATOR . 'contrib';
+    $core_directory = $this->tmpDir . DIRECTORY_SEPARATOR . 'core';
+    $fr_translation_file = $translations_directory . DIRECTORY_SEPARATOR . 'drupal-' . $version . '.fr.po';
+
+    // Without a lock file, "composer install" is an update.
+    $this->composer('install');
+    $this->assertFileExists($core_directory, 'Drupal core is installed.');
+    $this->assertFileDoesNotExist($fr_translation_file, 'French translations file should not exist after install without lock file.');
+
+    // Install from the lock file still downloads translations.
+    $this->fs->removeDirectory($core_directory);
+    $this->composer('install');
+    $this->assertFileExists($fr_translation_file, 'French translations file should exist after install from lock file.');
+
+    // An update does not download translations.
+    $version = '9.5.3';
+    $fr_translation_file = $translations_directory . DIRECTORY_SEPARATOR . 'drupal-' . $version . '.fr.po';
+    $this->composer('require --update-with-dependencies drupal/core:"' . $version . '"');
+    $this->assertFileDoesNotExist($fr_translation_file, "French translations file for version: $version should not exist after update.");
+
+    // The custom command still downloads translations.
+    $this->composer('drupal:l10n');
+    $this->assertFileExists($fr_translation_file, 'French translations file was downloaded by custom command.');
+  }
+
+  /**
    * Tests that on Drupal 7, core and contrib modules are handled.
    */
   public function testDrupal7() {

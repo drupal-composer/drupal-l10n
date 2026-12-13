@@ -12,6 +12,7 @@ use Composer\IO\IOInterface;
 use Composer\Package\PackageInterface;
 use Composer\Plugin\CommandEvent;
 use Composer\Script\Event;
+use Composer\Script\ScriptEvents;
 use Composer\Util\Filesystem;
 use Composer\Util\HttpDownloader;
 
@@ -117,6 +118,16 @@ class Handler {
    *   A composer event.
    */
   public function onPostCmdEvent(Event $event) {
+    // Check if downloading is enabled for this command. Note that
+    // "composer install" without a lock file triggers the update event.
+    $options = $this->getOptions();
+    if ($event->getName() === ScriptEvents::POST_INSTALL_CMD && empty($options['download-on-install'])) {
+      return;
+    }
+    if ($event->getName() === ScriptEvents::POST_UPDATE_CMD && empty($options['download-on-update'])) {
+      return;
+    }
+
     // Download localization for installed packages.
     if (!empty($this->packagesInstalledDuringCommand)) {
       $this->downloadLocalization($event->isDevMode(), $this->packagesInstalledDuringCommand);
@@ -313,6 +324,8 @@ class Handler {
       'destination' => 'sites/default/files/translations',
       'languages' => [],
       'core-only' => FALSE,
+      'download-on-install' => TRUE,
+      'download-on-update' => TRUE,
     ];
     return $options;
   }
