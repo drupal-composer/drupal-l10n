@@ -43,6 +43,9 @@ of your root `composer.json`.
       "core-only": true,
       "download-on-install": false,
       "download-on-update": true,
+      "excluded-packages": [
+        "drupal/my_module"
+      ],
       "languages": [
         "fr",
         "es"
@@ -72,6 +75,10 @@ download of translations when running `composer update`, `composer require`,
 
 If both parameters are disabled, translations files are only downloaded by
 running `composer drupal:l10n`.
+
+The `excluded-packages` parameter (default `[]`) is a list of package names for
+which translations are never downloaded, for example to provide your own
+translations for a project.
 
 ## Drupal configuration
 

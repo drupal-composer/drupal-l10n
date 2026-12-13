@@ -204,6 +204,41 @@ class PluginTest extends TestCase {
   }
 
   /**
+   * Tests that excluded packages translations are not downloaded.
+   */
+  public function testExcludedPackages() {
+    $composer_json = $this->composerJsonDefaults();
+    $composer_json['extra']['drupal-l10n']['excluded-packages'] = ['drupal/entity_share'];
+    $this->writeComposerJson($composer_json);
+
+    $core_version = '9.5.3';
+    $excluded_module = 'entity_share';
+    $excluded_composer_version = '3.0.0-rc4';
+    $excluded_drupal_version = '8.x-3.0-rc4';
+    $contrib_module = 'entity_share_cron';
+    $contrib_composer_version = '3.0.1';
+    $contrib_drupal_version = '3.0.1';
+    $translations_directory = $this->tmpDir . DIRECTORY_SEPARATOR . 'translations' . DIRECTORY_SEPARATOR . 'contrib';
+    $core_translation_file = $translations_directory . DIRECTORY_SEPARATOR . 'drupal-' . $core_version . '.fr.po';
+    $excluded_translation_file = $translations_directory . DIRECTORY_SEPARATOR . $excluded_module . '-' . $excluded_drupal_version . '.fr.po';
+    $contrib_translation_file = $translations_directory . DIRECTORY_SEPARATOR . $contrib_module . '-' . $contrib_drupal_version . '.fr.po';
+
+    $this->composer('install');
+    $this->composer('require --update-with-dependencies drupal/core:"' . $core_version . '"');
+    $this->composer('require drupal/' . $excluded_module . ':"' . $excluded_composer_version . '" drupal/' . $contrib_module . ':"' . $contrib_composer_version . '"');
+    $this->assertFileExists($this->tmpDir . DIRECTORY_SEPARATOR . 'modules' . DIRECTORY_SEPARATOR . $excluded_module, 'Excluded module is installed.');
+    $this->assertFileExists($core_translation_file, 'Drupal core translation should exist.');
+    $this->assertFileExists($contrib_translation_file, 'Contrib translation should exist.');
+    $this->assertFileDoesNotExist($excluded_translation_file, 'Excluded package translation should not exist.');
+
+    // The custom command also skips excluded packages.
+    $this->fs->remove($core_translation_file);
+    $this->composer('drupal:l10n');
+    $this->assertFileExists($core_translation_file, 'Drupal core translation was downloaded by custom command.');
+    $this->assertFileDoesNotExist($excluded_translation_file, 'Excluded package translation should not exist after custom command.');
+  }
+
+  /**
    * Tests that the download can be disabled on install from a lock file.
    */
   public function testDownloadOnInstallDisabled() {

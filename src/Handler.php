@@ -174,6 +174,11 @@ class Handler {
         continue;
       }
 
+      // Skip excluded packages.
+      if (in_array($package->getName(), (array) $options['excluded-packages'], TRUE)) {
+        continue;
+      }
+
       // Filter by the type of package.
       if (in_array($package->getType(), $this::DRUPAL_L10N_PACKAGE_TYPES)) {
         // Include development project or not.
@@ -326,6 +331,7 @@ class Handler {
       'core-only' => FALSE,
       'download-on-install' => TRUE,
       'download-on-update' => TRUE,
+      'excluded-packages' => [],
     ];
     return $options;
   }
